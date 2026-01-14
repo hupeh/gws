@@ -1,0 +1,61 @@
+GO ?= go
+GOLANGCI ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2
+
+# 默认目标
+.PHONY: all
+all: help
+
+.PHONY: help
+## help: prints this help information
+help:
+	@echo "\nUsage: \n"
+	@echo "  [OPTIONS] make [TARGETS]\n"
+	@echo "The targets are:\n"
+	@sed -n 's/^##//p' ${MAKEFILE_LIST} | column -t -s ':' |  sed -e 's/^/ /'
+	@echo "\nOptions: \n"
+	@echo "  GO        set golang binary"
+
+.PHONY: lint
+## lint: lint and fix go files
+lint:
+	@echo "Running golangci-lint with fixes..."
+	@for dir in $(shell ls -d */ 2>/dev/null | grep -v -E '^(vendor|\.)/'); do \
+		if [ -f "$${dir}go.mod" ]; then \
+			echo "Linting $${dir}..."; \
+			$(GO) run $(GOLANGCI) run --fix ./$${dir}... || exit 1; \
+		fi; \
+	done
+
+.PHONY: new
+## new: create new module(s) (usage: make new module1 module2 ...)
+new:
+	@if [ -z "$(filter-out new,$(MAKECMDGOALS))" ]; then \
+		echo "Error: Module name(s) required. Usage: make new module1 module2 ..."; \
+		exit 1; \
+	fi
+	@for name in $(filter-out new,$(MAKECMDGOALS)); do \
+		if ! echo "$$name" | grep -qE '^[a-z][a-z0-9_-]*$$'; then \
+			echo "Error: Invalid module name '$$name'. Must start with lowercase letter and contain only lowercase letters, numbers, hyphens, and underscores."; \
+			exit 1; \
+		fi; \
+		if [ -d "$(CURDIR)/$$name" ]; then \
+			echo "Error: Module '$$name' already exists."; \
+			exit 1; \
+		fi; \
+	done
+	@for name in $(filter-out new,$(MAKECMDGOALS)); do \
+		echo "Creating module '$$name'..."; \
+		mkdir -p $(CURDIR)/$$name; \
+		cd $(CURDIR)/$$name && $(GO) mod init github.com/hupeh/$$name; \
+		echo "Creating .gitignore..."; \
+		printf "# IDE\n.vscode/\n.idea/\n.zed/\n*.swp\n*.swo\n*~\n\n# OS\n.DS_Store\nThumbs.db\n\n# Dependency directories\nvendor/\n\n# Application\n.env\n!.env.example\n\n# Output of the go coverage tool\n*.out\ncoverage.html\n\n# Test binary, built with \`go test -c\`\n*.test\n" > $(CURDIR)/$$name/.gitignore; \
+		echo "Creating .gitattributes..."; \
+		printf "* text=auto eol=lf\n" > $(CURDIR)/$$name/.gitattributes; \
+		echo "Adding module to go.work..."; \
+		cd $(CURDIR) && $(GO) work use ./$$name; \
+		echo "Module '$$name' created successfully."; \
+	done
+
+# 防止 make 将模块名当作目标
+%:
+	@:

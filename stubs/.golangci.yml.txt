@@ -1,0 +1,34 @@
+version: "2"
+
+linters:
+  enable:
+    - tagalign
+  settings:
+    tagalign:
+      align: true
+      sort: true
+      strict: false
+      order:
+        - json
+        - xml
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - swaggo
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - blank
+        - prefix(github.com/hupeh/)
+      custom-order: true
+    gofmt:
+      simplify: false
+      rewrite-rules:
+        - pattern: "interface{}"
+          replacement: "any"
+        - pattern: "a[b:len(a)]"
+          replacement: "a[b:]"
