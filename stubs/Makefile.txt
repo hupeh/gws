@@ -1,7 +1,8 @@
 GO ?= go
 GOLANGCI ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2
+CODEORG ?= github.com/hupeh
 
-# 默认目标
+# default target
 .PHONY: all
 all: help
 
@@ -15,16 +16,67 @@ help:
 	@echo "\nOptions: \n"
 	@echo "  GO        set golang binary"
 
+.PHONY: test
+## test: run tests for all modules (usage: make test [module1 module2 ...])
+test:
+	@if [ -z "$(filter-out test,$(MAKECMDGOALS))" ]; then \
+		echo "Running tests for all modules..."; \
+		for dir in $(shell ls -d */ 2>/dev/null | grep -v -E '^(vendor|\.)/'); do \
+			if [ -f "$${dir}go.mod" ]; then \
+				echo "Testing $${dir}..."; \
+				cd $(CURDIR)/$${dir} && $(GO) test -v ./... || exit 1; \
+			fi; \
+		done; \
+		echo "All tests passed."; \
+	else \
+		echo "Running tests for specified modules..."; \
+		for name in $(filter-out test,$(MAKECMDGOALS)); do \
+			if [ ! -d "$(CURDIR)/$$name" ]; then \
+				echo "Error: Module '$$name' does not exist."; \
+				exit 1; \
+			fi; \
+			if [ ! -f "$(CURDIR)/$$name/go.mod" ]; then \
+				echo "Error: '$$name' is not a Go module (no go.mod found)."; \
+				exit 1; \
+			fi; \
+		done; \
+		for name in $(filter-out test,$(MAKECMDGOALS)); do \
+			echo "Testing $$name/..."; \
+			cd $(CURDIR)/$$name && $(GO) test -v ./... || exit 1; \
+		done; \
+		echo "All specified tests passed."; \
+	fi
+
 .PHONY: lint
-## lint: lint and fix go files
+## lint: lint and fix go files (usage: make lint [module1 module2 ...])
 lint:
-	@echo "Running golangci-lint with fixes..."
-	@for dir in $(shell ls -d */ 2>/dev/null | grep -v -E '^(vendor|\.)/'); do \
-		if [ -f "$${dir}go.mod" ]; then \
-			echo "Linting $${dir}..."; \
-			$(GO) run $(GOLANGCI) run --fix ./$${dir}... || exit 1; \
-		fi; \
-	done
+	@if [ -z "$(filter-out lint,$(MAKECMDGOALS))" ]; then \
+		echo "Running golangci-lint with fixes for all modules..."; \
+		for dir in $(shell ls -d */ 2>/dev/null | grep -v -E '^(vendor|\.)/'); do \
+			if [ -f "$${dir}go.mod" ]; then \
+				echo "Linting $${dir}..."; \
+				$(GO) run $(GOLANGCI) run --fix ./$${dir}... || exit 1; \
+			fi; \
+		done; \
+		echo "All modules linted successfully."; \
+	else \
+		echo "Running golangci-lint with fixes for specified modules..."; \
+		for name in $(filter-out lint,$(MAKECMDGOALS)); do \
+			if [ ! -d "$(CURDIR)/$$name" ]; then \
+				echo "Error: Module '$$name' does not exist."; \
+				exit 1; \
+			fi; \
+			if [ ! -f "$(CURDIR)/$$name/go.mod" ]; then \
+				echo "Error: '$$name' is not a Go module (no go.mod found)."; \
+				exit 1; \
+			fi; \
+		done; \
+		for name in $(filter-out lint,$(MAKECMDGOALS)); do \
+			echo "Linting $$name/..."; \
+			$(GO) run $(GOLANGCI) run --fix ./$$name/... || exit 1; \
+		done; \
+		echo "All specified modules linted successfully."; \
+	fi
 
 .PHONY: new
 ## new: create new module(s) (usage: make new module1 module2 ...)
@@ -46,7 +98,7 @@ new:
 	@for name in $(filter-out new,$(MAKECMDGOALS)); do \
 		echo "Creating module '$$name'..."; \
 		mkdir -p $(CURDIR)/$$name; \
-		cd $(CURDIR)/$$name && $(GO) mod init github.com/hupeh/$$name; \
+		cd $(CURDIR)/$$name && $(GO) mod init $(CODEORG)/$$name; \
 		echo "Creating .gitignore..."; \
 		printf "# IDE\n.vscode/\n.idea/\n.zed/\n*.swp\n*.swo\n*~\n\n# OS\n.DS_Store\nThumbs.db\n\n# Dependency directories\nvendor/\n\n# Application\n.env\n!.env.example\n\n# Output of the go coverage tool\n*.out\ncoverage.html\n\n# Test binary, built with \`go test -c\`\n*.test\n" > $(CURDIR)/$$name/.gitignore; \
 		echo "Creating .gitattributes..."; \
