@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-//go:embed stubs
+//go:embed all:stubs
 var stubs embed.FS
 
 func main() {
